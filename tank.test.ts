@@ -11,7 +11,7 @@ function equipamento(): Equipamento {
 
 describe("Tanques e herança", () => {
     it("Carrega munição e consome combustível", () => {
-        const tanque: Tanque = new TanqueLeve(equipamento());
+        const tanque: Tanque = new TanqueLeve("M2", equipamento());
         tanque.carregarMunicao();
         expect(tanque.culatra).toBe(1);
         expect(tanque.municao).toBe(19);
@@ -26,21 +26,21 @@ describe("Tanques e herança", () => {
         expect(tanque.reparo).toBe(2);
     });
 
-    it("Ataca quando o canhão está carregado", () => {
-        const tanque = new TanquePesado(equipamento());
+    it("Ataca quando o canhão está carregado, mesmo sem equipamento", () => {
+        const tanque = new TanquePesado("Tiger I");
         tanque.carregarMunicao();
         expect(tanque.atacar()).toBeGreaterThan(0);
         expect(tanque.culatra).toBe(0);
     });
 
     it("Aplica a resistência do tanque pesado", () => {
-        const tanque = new TanquePesado(equipamento());
+        const tanque = new TanquePesado("Tiger I", equipamento());
         tanque.receberDano(50);
         expect(tanque.vida).toBe(80);
     });
 
     it("Aplica a vulnerabilidade do tanque leve", () => {
-        const tanque = new TanqueLeve(equipamento());
+        const tanque = new TanqueLeve("M2", equipamento());
         tanque.receberDano(20);
         expect(tanque.vida).toBe(41);
     });

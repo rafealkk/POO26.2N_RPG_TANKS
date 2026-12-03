@@ -2,22 +2,23 @@ import { Tanque } from "./class/Tanque.ts";
 import { TanqueLeve } from "./class/TanqueLeve.ts";
 import { TanqueMedio } from "./class/TanqueMedio.ts";
 import { TanquePesado } from "./class/TanquePesado.ts";
-import { Equipamento } from "./class/Equipamento.ts";
 import { Batalha } from "./class/Batalha.ts";
 import prompt from "prompt-sync";
-import { clear } from "node:console";
+import { REGRAS_COMBATE } from "./class/RegrasCombate.ts";
 
 const teclado = prompt();
-const modelos = ["M2", "M4 Sherman", "Tiger I", "T-34"];
 
-function criarTanque(modelo: string, equipamento: Equipamento): Tanque {
-    switch (modelo) {
-        case "M2": return new TanqueLeve(equipamento);
-        case "M4 Sherman": return new TanqueMedio("M4 Sherman", equipamento);
-        case "Tiger I": return new TanquePesado(equipamento);
-        case "T-34": return new TanqueMedio("T-34", equipamento);
-        default: throw new Error("Modelo inválido: " + modelo);
-    }
+const tanques = [
+    new TanqueLeve("M2"),
+    new TanqueMedio("M4 Sherman"),
+    new TanqueMedio("T-34"),
+    new TanquePesado("Tiger I"),
+    
+];
+
+function lerOpcao(mensagem: string): number {
+    const entrada = teclado(mensagem)?.trim();
+    return entrada ? Number(entrada) : NaN;
 }
 
 console.clear();
@@ -25,7 +26,7 @@ console.log(String.raw`
 ==========================================
                TANK KOMBAT
 ==========================================
-             __.---.___
+            __.---.___
         ___/__\_O_/___\___
        /___\__________/___\
        |===|\________/|===|
@@ -35,23 +36,19 @@ _______|===|__________|===|______
 ==========================================`);
 teclado("Pressione ENTER para iniciar...");
 
-let escolhaTanque = 0;
+let tanqueJogador: Tanque | undefined;
 do {
     console.log("\n========== ESCOLHA SEU TANQUE ==========");
-    console.log("1. M2         | Leve   | Vida 65  | Ataque 30 | Precisão 95%");
-    console.log("2. M4 Sherman | Médio  | Vida 80  | Ataque 40 | Precisão 90%");
-    console.log("3. Tiger I    | Pesado | Vida 120 | Ataque 70 | Precisão 80%");
-    console.log("4. T-34       | Médio  | Vida 90  | Ataque 60 | Precisão 70%");
-    escolhaTanque = Number(teclado("Escolha (1 a 4): "));
-    if (![1, 2, 3, 4].includes(escolhaTanque)) console.log("Modelo inválido!");
-} while (![1, 2, 3, 4].includes(escolhaTanque));
+    for (const [indice, tanque] of tanques.entries()) {
+        console.log(`${indice + 1}. ${tanque.modelo.padEnd(10)} | ${tanque.classe.padEnd(6)} | Vida ${tanque.vidaMaxima} | Ataque ${tanque.ataque} | Precisão ${tanque.chanceAcerto}%`);
+    }
+    const escolhaTanque = lerOpcao(`Escolha (1 a ${tanques.length}): `);
+    tanqueJogador = tanques[escolhaTanque - 1];
+    if (!tanqueJogador) console.log("Modelo inválido!");
+} while (!tanqueJogador);
 
-const equipamentoJogador = new Equipamento("Ferramentas", "Úteis", 0);
-const tanqueJogador = criarTanque(modelos[escolhaTanque - 1]!, equipamentoJogador);
-const modelosInimigos = modelos.filter(m => m !== tanqueJogador.modelo);
-const modeloInimigo = modelosInimigos[Math.floor(Math.random() * modelosInimigos.length)]!;
-const equipamentoInimigo = new Equipamento("Ferramentas", "Úteis", 0);
-const tanqueInimigo = criarTanque(modeloInimigo, equipamentoInimigo);
+const tanquesInimigos = tanques.filter(tanque => tanque !== tanqueJogador);
+const tanqueInimigo = tanquesInimigos[Math.floor(Math.random() * tanquesInimigos.length)]!;
 const batalha = new Batalha(tanqueJogador, tanqueInimigo);
 
 console.log(`\nSeu tanque: ${tanqueJogador.modelo}`);
@@ -60,25 +57,25 @@ teclado("Pressione ENTER para iniciar a batalha...");
 
 let escolha = 0;
 do {
-    batalha.mostrarStatus();
+    console.log(batalha.mostrarStatus());
     await batalha.mostrarOrientacaoCapitao();
-    console.log("1. Carregar canhão (-30)");
-    console.log("2. Reparar tanque (-50)");
+    console.log(`1. Carregar canhão (-${REGRAS_COMBATE.custoCarregamento})`);
+    console.log(`2. Reparar tanque (-${REGRAS_COMBATE.custoReparo})`);
     console.log("3. Consultar status (0)");
-    console.log("4. Atacar (-30)");
-    console.log("5. Movimentar (-70)");
+    console.log(`4. Atacar (-${REGRAS_COMBATE.custoDisparo})`);
+    console.log(`5. Movimentar (-${REGRAS_COMBATE.custoMovimento})`);
     console.log("6. Finalizar turno (inimigo joga)");
     console.log("0. Sair");
-    escolha = Number(teclado("Escolha uma opção: "));
+    escolha = lerOpcao("Escolha uma opção: ");
     try {
         switch (escolha) {
-            case 1: await batalha.carregarJogador(); break;
-            case 2: await batalha.repararJogador(); break;
-            case 3: batalha.mostrarStatus(); break;
-            case 4: await batalha.atacarInimigo(); break;
+            case 1: console.log(await batalha.carregar()); break;
+            case 2: console.log(await batalha.reparar()); break;
+            case 3: console.log(batalha.mostrarStatus()); break;
+            case 4: console.log(await batalha.atacarInimigo()); break;
             //case 4: console.log(tanqueJogador.atacar()); break;
-            case 5: await batalha.movimentarJogador(); break;
-            case 6: await batalha.finalizarTurno(); break;
+            case 5: console.log(await batalha.movimentar()); break;
+            case 6: console.log(await batalha.finalizarTurno()); break;
             case 0: console.log("\nSaindo do jogo..."); break;
             default: console.log("Opção inválida!");
         }

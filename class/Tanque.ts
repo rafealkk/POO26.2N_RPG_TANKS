@@ -1,37 +1,22 @@
 import { Equipamento } from "./Equipamento.ts";
+import { REGRAS_COMBATE } from "./RegrasCombate.ts";
 
 export abstract class Tanque {
     private _modelo: string;
-    private _classe: string;
-    private _vida: number;
-    private _vidaMaxima: number;
-    private _culatra = 0;
-    private _equipamento: Equipamento;
-    private _municao: number;
-    private _reparo: number;
-    private _ataque: number;
-    private _chanceAcerto: number;
-    private _combustivel = 100;
-    private _emMovimento = false;
+    protected abstract _classe: string;
+    protected abstract _vida: number;
+    protected abstract _vidaMaxima: number;
+    protected abstract _culatra: number;
+    protected abstract _equipamento: Equipamento | undefined;
+    protected abstract _municao: number;
+    protected abstract _reparo: number;
+    protected abstract _ataque: number;
+    protected abstract _chanceAcerto: number;
+    protected abstract _combustivel: number;
+    protected abstract _emMovimento: boolean;
 
-    constructor(modelo: string, _classe: string, equipamento: Equipamento) {
+    protected constructor(modelo: string) {
         this._modelo = modelo;
-        this._equipamento = equipamento;
-        const modelos: Record<string, { classe: string; vida: number; municao: number; reparo: number; ataque: number; chance: number }> = {
-            "M2": { classe: "Leve", vida: 65, municao: 20, reparo: 4, ataque: 30, chance: 95 },
-            "M4 Sherman": { classe: "Médio", vida: 80, municao: 20, reparo: 3, ataque: 40, chance: 90 },
-            "Tiger I": { classe: "Pesado", vida: 120, municao: 20, reparo: 2, ataque: 70, chance: 80 },
-            "T-34": { classe: "Médio", vida: 90, municao: 20, reparo: 4, ataque: 60, chance: 70 }
-        };
-        const dados = modelos[modelo];
-        if (!dados) throw new Error(`Modelo de tanque inválido: ${modelo}`);
-        this._classe = dados.classe;
-        this._vida = dados.vida;
-        this._vidaMaxima = dados.vida;
-        this._municao = dados.municao;
-        this._reparo = dados.reparo;
-        this._ataque = dados.ataque;
-        this._chanceAcerto = dados.chance;
     }
 
     public get modelo(): string { return this._modelo; }
@@ -39,7 +24,7 @@ export abstract class Tanque {
     public get vida(): number { return this._vida; }
     public get vidaMaxima(): number { return this._vidaMaxima; }
     public get culatra(): number { return this._culatra; }
-    public get equipamento(): Equipamento { return this._equipamento; }
+    public get equipamento(): Equipamento | undefined { return this._equipamento; }
     public get municao(): number { return this._municao; }
     public get reparo(): number { return this._reparo; }
     public get ataque(): number { return this._ataque; }
@@ -61,7 +46,7 @@ export abstract class Tanque {
     public movimentar(): void {
         if (!this.estaVivo()) throw new Error("Tanque destruído não pode se movimentar.");
         if (this._emMovimento) throw new Error("O tanque já se movimentou neste turno.");
-        this.consumirCombustivel(70);
+        this.consumirCombustivel(REGRAS_COMBATE.custoMovimento);
         this._emMovimento = true;
     }
 
@@ -69,7 +54,7 @@ export abstract class Tanque {
         if (!this.estaVivo()) throw new Error("Tanque destruído não pode carregar.");
         if (this._culatra !== 0) throw new Error("Canhão já está carregado!");
         if (this._municao <= 0) throw new Error("Sem munição de reserva!");
-        this.consumirCombustivel(30);
+        this.consumirCombustivel(REGRAS_COMBATE.custoCarregamento);
         this._culatra = 1;
         this._municao--;
     }
@@ -78,7 +63,7 @@ export abstract class Tanque {
         if (!this.estaVivo()) throw new Error("Tanque destruído não pode ser reparado durante a batalha.");
         if (this._reparo <= 0) throw new Error("Não restam kits de reparo!");
         if (this._vida >= this._vidaMaxima) throw new Error("O tanque já está com a vida máxima!");
-        this.consumirCombustivel(50);
+        this.consumirCombustivel(REGRAS_COMBATE.custoReparo);
         const recuperado = Math.min(50, this._vidaMaxima - this._vida);
         this._vida += recuperado;
         this._reparo--;
@@ -89,10 +74,10 @@ export abstract class Tanque {
     public atacar(): number {
         if (!this.estaVivo()) throw new Error("Tanque destruído não pode atacar.");
         if (this._culatra !== 1) throw new Error("Sem munição na culatra!");
-        this.consumirCombustivel(30);
+        this.consumirCombustivel(REGRAS_COMBATE.custoDisparo);
         this._culatra = 0;
         const variacao = 0.8 + Math.random() * 0.4;
-        return Math.max(1, Math.round((this._ataque + this._equipamento.bonus) * variacao));
+        return Math.max(1, Math.round((this._ataque + (this._equipamento?.bonus ?? 0)) * variacao));
     }
 
     public receberDano(dano: number): void {

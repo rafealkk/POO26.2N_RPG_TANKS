@@ -65,7 +65,7 @@ describe("Falas dos disparos", () => {
         }));
     });
 
-    it.each([0, 0.99])("preserva recursos e informa o resultado com sorteio %s", async (sorteio) => {
+    it.each([0, 0.99])("preserva recursos e informa o resultado contra um alvo em movimento com sorteio %s", async (sorteio) => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(sorteio);
         const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
@@ -74,7 +74,8 @@ describe("Falas dos disparos", () => {
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaArtilheiro");
         const batalha = new Batalha(jogador, inimigo, gerador);
-        await batalha.carregarJogador();
+        inimigo.movimentar();
+        await batalha.carregar();
         await batalha.atacarInimigo();
         expect(jogador.combustivel).toBe(40);
         expect(jogador.municao).toBe(19);
@@ -97,7 +98,7 @@ describe("Falas dos disparos", () => {
         const batalha = new Batalha(jogador, inimigo, gerador);
         await expect(batalha.atacarInimigo()).rejects.toThrow("culatra");
         expect(fala).not.toHaveBeenCalled();
-        await batalha.carregarJogador();
+        await batalha.carregar();
         let concluir!: (fala: string) => void;
         let iniciouDisparo!: () => void;
         const disparoIniciado = new Promise<void>(resolve => { iniciouDisparo = resolve; });
@@ -144,7 +145,10 @@ describe("Municiador", () => {
         );
         const batalha = new Batalha(jogador, inimigo, gerador);
         let terminou = false;
-        const carregamento = batalha.carregarJogador().then(() => { terminou = true; });
+        const carregamento = batalha.carregar().then(texto => {
+            terminou = true;
+            return texto;
+        });
         await new Promise<void>(resolve => setImmediate(resolve));
         expect(terminou).toBe(false);
         expect(jogador.culatra).toBe(1);
@@ -152,24 +156,23 @@ describe("Municiador", () => {
         expect(jogador.combustivel).toBe(70);
         expect(fala).toHaveBeenCalledWith({ turno: 1, lado: "JOGADOR", tanque: "M4 Sherman", municaoRestante: 19 });
         concluir("Canhão pronto!");
-        await carregamento;
-        expect(logs).toHaveBeenCalledWith("[JOGADOR | Municiador do M4 Sherman]: Canhão pronto!");
-        await expect(batalha.carregarJogador()).rejects.toThrow("já está carregado");
+        await expect(carregamento).resolves.toBe("Canhão carregado! (-30 combustível)\n[JOGADOR | Municiador do M4 Sherman]: Canhão pronto!");
+        expect(logs).not.toHaveBeenCalled();
+        await expect(batalha.carregar()).rejects.toThrow("já está carregado");
         expect(fala).toHaveBeenCalledTimes(1);
         expect(jogador.combustivel).toBe(70);
     });
 });
 
 describe("Mecânico", () => {
-    it.each(["JOGADOR", "INIMIGO"] as const)("repara e aguarda a fala do %s com os dados corretos", async (lado) => {
+    it("repara e aguarda a fala do jogador com os dados corretos", async () => {
         const logs = jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(0.5);
         const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
         const jogador = new TanqueMedio("M4 Sherman", equipamento);
         const inimigo = new TanqueMedio("T-34", equipamento);
-        const tanque = lado === "JOGADOR" ? jogador : inimigo;
-        tanque.receberDano(60);
-        const reparosAntes = tanque.reparo;
+        jogador.receberDano(60);
+        const reparosAntes = jogador.reparo;
         const gerador = new GeradorFalas("");
         let concluir!: (fala: string) => void;
         const fala = jest.spyOn(gerador, "gerarFalaMecanico").mockImplementationOnce(
@@ -177,18 +180,35 @@ describe("Mecânico", () => {
         );
         const batalha = new Batalha(jogador, inimigo, gerador);
         let terminou = false;
-        const acao = (lado === "JOGADOR" ? batalha.repararJogador() : batalha.turnoInimigo())
-            .then(() => { terminou = true; });
+        const acao = batalha.reparar()
+            .then(texto => { terminou = true; return texto; });
         await new Promise<void>(resolve => setImmediate(resolve));
         expect(terminou).toBe(false);
-        expect(tanque.combustivel).toBe(50);
-        expect(tanque.vida).toBe(tanque.vidaMaxima - 10);
-        expect(tanque.reparo).toBe(reparosAntes - 1);
-        expect(fala).toHaveBeenCalledWith({ turno: 1, lado, tanque: tanque.modelo,
-            vidaRestante: tanque.vida, reparosRestantes: tanque.reparo });
+        expect(jogador.combustivel).toBe(50);
+        expect(jogador.vida).toBe(jogador.vidaMaxima - 10);
+        expect(jogador.reparo).toBe(reparosAntes - 1);
+        expect(fala).toHaveBeenCalledWith({ turno: 1, lado: "JOGADOR", tanque: jogador.modelo,
+            vidaRestante: jogador.vida, reparosRestantes: jogador.reparo });
         concluir("Reparo concluído!");
-        await acao;
-        expect(logs).toHaveBeenCalledWith(`[${lado} | Mecânico do ${tanque.modelo}]: Reparo concluído!`);
+        await expect(acao).resolves.toContain(`[JOGADOR | Mecânico do ${jogador.modelo}]: Reparo concluído!`);
+        expect(logs).not.toHaveBeenCalled();
+    });
+
+    it("repara o tanque inimigo em silêncio", async () => {
+        jest.spyOn(Math, "random").mockReturnValue(0.5);
+        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
+        const jogador = new TanqueMedio("M4 Sherman", equipamento);
+        const inimigo = new TanqueMedio("T-34", equipamento);
+        inimigo.receberDano(60);
+        const gerador = new GeradorFalas("");
+        const fala = jest.spyOn(gerador, "gerarFalaMecanico");
+
+        const resumo = await new Batalha(jogador, inimigo, gerador).turnoInimigo();
+
+        expect(inimigo.vida).toBe(80);
+        expect(inimigo.reparo).toBe(3);
+        expect(fala).not.toHaveBeenCalled();
+        expect(resumo).not.toContain("Inimigo reparou");
     });
 
     it("não chama o mecânico quando o reparo é inválido", async () => {
@@ -198,7 +218,7 @@ describe("Mecânico", () => {
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaMecanico");
         const batalha = new Batalha(jogador, inimigo, gerador);
-        await expect(batalha.repararJogador()).rejects.toThrow("vida máxima");
+        await expect(batalha.reparar()).rejects.toThrow("vida máxima");
         expect(fala).not.toHaveBeenCalled();
         expect(jogador.combustivel).toBe(100);
         expect(jogador.reparo).toBe(3);
@@ -206,7 +226,7 @@ describe("Mecânico", () => {
 });
 
 describe("Motorista e municiador inimigo", () => {
-    it.each([0.1, 0.9])("gera as falas do inimigo nas ações realizadas com sorteio %s", async sorteio => {
+    it.each([0.1, 0.9])("move e carrega em silêncio conforme o sorteio %s", async sorteio => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(sorteio);
         const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
@@ -215,14 +235,16 @@ describe("Motorista e municiador inimigo", () => {
         const gerador = new GeradorFalas("");
         const motorista = jest.spyOn(gerador, "gerarFalaMotorista");
         const municiador = jest.spyOn(gerador, "gerarFalaMuniciador");
-        await new Batalha(jogador, inimigo, gerador).turnoInimigo();
-        expect(municiador).toHaveBeenCalledWith({ turno: 1, lado: "INIMIGO", tanque: "T-34", municaoRestante: 19 });
+        const resumo = await new Batalha(jogador, inimigo, gerador).turnoInimigo();
+        expect(municiador).not.toHaveBeenCalled();
+        expect(motorista).not.toHaveBeenCalled();
+        expect(resumo).not.toContain("Inimigo realizou uma manobra");
+        expect(inimigo.emMovimento).toBe(sorteio < 0.4);
+        expect(inimigo.municao).toBe(19);
         if (sorteio < 0.4) {
-            expect(motorista).toHaveBeenCalledWith({ turno: 1, lado: "INIMIGO", tanque: "T-34", combustivelRestante: 30, emMovimento: true });
             expect(inimigo.combustivel).toBe(0);
             expect(inimigo.culatra).toBe(1);
         } else {
-            expect(motorista).not.toHaveBeenCalled();
             expect(inimigo.combustivel).toBe(40);
             expect(inimigo.culatra).toBe(0);
         }
@@ -240,16 +262,16 @@ describe("Motorista e municiador inimigo", () => {
         );
         const batalha = new Batalha(jogador, inimigo, gerador);
         let terminou = false;
-        const acao = batalha.movimentarJogador().then(() => { terminou = true; });
+        const acao = batalha.movimentar().then(texto => { terminou = true; return texto; });
         await new Promise<void>(resolve => setImmediate(resolve));
         expect(terminou).toBe(false);
         expect(jogador.combustivel).toBe(30);
         expect(jogador.emMovimento).toBe(true);
         expect(fala).toHaveBeenCalledWith({ turno: 1, lado: "JOGADOR", tanque: "M4 Sherman", combustivelRestante: 30, emMovimento: true });
         concluir("Manobra concluída!");
-        await acao;
-        expect(logs).toHaveBeenCalledWith("[JOGADOR | Motorista do M4 Sherman]: Manobra concluída!");
-        await expect(batalha.movimentarJogador()).rejects.toThrow();
+        await expect(acao).resolves.toContain("[JOGADOR | Motorista do M4 Sherman]: Manobra concluída!");
+        expect(logs).not.toHaveBeenCalled();
+        await expect(batalha.movimentar()).rejects.toThrow();
         expect(fala).toHaveBeenCalledTimes(1);
     });
 });
@@ -265,6 +287,9 @@ describe("Capitão experimental", () => {
         const fala = jest.spyOn(gerador, "gerarFalaCapitao");
         const batalha = new Batalha(jogador, inimigo, gerador);
         await batalha.mostrarOrientacaoCapitao();
+        expect(fala).not.toHaveBeenCalled();
+        batalha.capitaoAtivo = true;
+        await batalha.mostrarOrientacaoCapitao();
         await batalha.mostrarOrientacaoCapitao();
         expect(fala).toHaveBeenCalledTimes(1);
         expect(fala).toHaveBeenCalledWith(expect.objectContaining({ lado: "JOGADOR", turno: 1,
@@ -272,13 +297,13 @@ describe("Capitão experimental", () => {
         expect(jogador.combustivel).toBe(100);
         expect(jogador.municao).toBe(20);
         await batalha.finalizarTurno();
-        expect(fala).toHaveBeenCalledWith(expect.objectContaining({ lado: "INIMIGO", turno: 1 }));
+        expect(fala).toHaveBeenCalledTimes(1);
         await batalha.mostrarOrientacaoCapitao();
         expect(fala).toHaveBeenCalledWith(expect.objectContaining({ lado: "JOGADOR", turno: 2 }));
-        expect(fala).toHaveBeenCalledTimes(3);
+        expect(fala).toHaveBeenCalledTimes(2);
         batalha.capitaoAtivo = false;
         await batalha.mostrarOrientacaoCapitao();
         await batalha.turnoInimigo();
-        expect(fala).toHaveBeenCalledTimes(3);
+        expect(fala).toHaveBeenCalledTimes(2);
     });
 });
