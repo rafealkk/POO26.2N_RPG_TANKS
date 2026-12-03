@@ -3,7 +3,6 @@ import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import { GeradorFalas, type ContextoDisparo } from "./class/GeradorFalas.ts";
 import { Batalha } from "./class/Batalha.ts";
 import { TanqueMedio } from "./class/TanqueMedio.ts";
-import { Equipamento } from "./class/Equipamento.ts";
 
 const contexto: ContextoDisparo = {
     turno: 1, lado: "JOGADOR", atacante: "M4 Sherman", alvo: "T-34",
@@ -68,9 +67,8 @@ describe("Falas dos disparos", () => {
     it.each([0, 0.99])("preserva recursos e informa o resultado contra um alvo em movimento com sorteio %s", async (sorteio) => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(sorteio);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaArtilheiro");
         const batalha = new Batalha(jogador, inimigo, gerador);
@@ -90,13 +88,12 @@ describe("Falas dos disparos", () => {
     it("não gera fala para ataque inválido e aguarda o disparo inimigo antes do novo turno", async () => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(0.5);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaArtilheiro");
         const batalha = new Batalha(jogador, inimigo, gerador);
-        await expect(batalha.atacarInimigo()).rejects.toThrow("culatra");
+        await expect(batalha.atacarInimigo()).rejects.toThrow("Não é possível atacar agora.");
         expect(fala).not.toHaveBeenCalled();
         await batalha.carregar();
         let concluir!: (fala: string) => void;
@@ -135,9 +132,8 @@ describe("Municiador", () => {
 
     it("aguarda a fala após carregar e não anuncia carregamento inválido", async () => {
         const logs = jest.spyOn(console, "log").mockImplementation(() => {});
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         let concluir!: (fala: string) => void;
         const fala = jest.spyOn(gerador, "gerarFalaMuniciador").mockImplementationOnce(
@@ -158,7 +154,7 @@ describe("Municiador", () => {
         concluir("Canhão pronto!");
         await expect(carregamento).resolves.toBe("Canhão carregado! (-30 combustível)\n[JOGADOR | Municiador do M4 Sherman]: Canhão pronto!");
         expect(logs).not.toHaveBeenCalled();
-        await expect(batalha.carregar()).rejects.toThrow("já está carregado");
+        await expect(batalha.carregar()).rejects.toThrow("Não é possível carregar agora.");
         expect(fala).toHaveBeenCalledTimes(1);
         expect(jogador.combustivel).toBe(70);
     });
@@ -168,9 +164,8 @@ describe("Mecânico", () => {
     it("repara e aguarda a fala do jogador com os dados corretos", async () => {
         const logs = jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(0.5);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         jogador.receberDano(60);
         const reparosAntes = jogador.reparo;
         const gerador = new GeradorFalas("");
@@ -196,9 +191,8 @@ describe("Mecânico", () => {
 
     it("repara o tanque inimigo em silêncio", async () => {
         jest.spyOn(Math, "random").mockReturnValue(0.5);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         inimigo.receberDano(60);
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaMecanico");
@@ -212,13 +206,12 @@ describe("Mecânico", () => {
     });
 
     it("não chama o mecânico quando o reparo é inválido", async () => {
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaMecanico");
         const batalha = new Batalha(jogador, inimigo, gerador);
-        await expect(batalha.reparar()).rejects.toThrow("vida máxima");
+        await expect(batalha.reparar()).rejects.toThrow("Não é possível reparar agora.");
         expect(fala).not.toHaveBeenCalled();
         expect(jogador.combustivel).toBe(100);
         expect(jogador.reparo).toBe(3);
@@ -229,9 +222,8 @@ describe("Motorista e municiador inimigo", () => {
     it.each([0.1, 0.9])("move e carrega em silêncio conforme o sorteio %s", async sorteio => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(sorteio);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         const motorista = jest.spyOn(gerador, "gerarFalaMotorista");
         const municiador = jest.spyOn(gerador, "gerarFalaMuniciador");
@@ -252,9 +244,8 @@ describe("Motorista e municiador inimigo", () => {
 
     it("aguarda o motorista do jogador e não anuncia manobra inválida", async () => {
         const logs = jest.spyOn(console, "log").mockImplementation(() => {});
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         let concluir!: (texto: string) => void;
         const fala = jest.spyOn(gerador, "gerarFalaMotorista").mockImplementationOnce(
@@ -271,7 +262,7 @@ describe("Motorista e municiador inimigo", () => {
         concluir("Manobra concluída!");
         await expect(acao).resolves.toContain("[JOGADOR | Motorista do M4 Sherman]: Manobra concluída!");
         expect(logs).not.toHaveBeenCalled();
-        await expect(batalha.movimentar()).rejects.toThrow();
+        await expect(batalha.movimentar()).rejects.toThrow("Não é possível movimentar agora.");
         expect(fala).toHaveBeenCalledTimes(1);
     });
 });
@@ -280,9 +271,8 @@ describe("Capitão experimental", () => {
     it("orienta uma vez por turno, preserva recursos e pode ser desativado", async () => {
         jest.spyOn(console, "log").mockImplementation(() => {});
         jest.spyOn(Math, "random").mockReturnValue(0.1);
-        const equipamento = new Equipamento("Ferramentas", "Úteis", 0);
-        const jogador = new TanqueMedio("M4 Sherman", equipamento);
-        const inimigo = new TanqueMedio("T-34", equipamento);
+        const jogador = new TanqueMedio("M4 Sherman");
+        const inimigo = new TanqueMedio("T-34");
         const gerador = new GeradorFalas("");
         const fala = jest.spyOn(gerador, "gerarFalaCapitao");
         const batalha = new Batalha(jogador, inimigo, gerador);

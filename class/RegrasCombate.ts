@@ -1,20 +1,29 @@
-/** Custos e regras compartilhados por tanque, batalha e orientações. */
-export const REGRAS_COMBATE = {
-    combustivelPorTurno: 100,
-    custoMovimento: 70,
-    custoCarregamento: 30,
-    custoDisparo: 30,
-    custoReparo: 50,
-    vidaRecuperada: 50,
-    pesoPrecisao: 1.2,
-    penalidadePrecisaoMovimento: 50,
-    bonusEvasaoAlvo: 30,
-} as const;
+export class RegrasCombate {
+    static readonly municaoInicial = 20;
+    static readonly combustivelPorTurno = 100;
+    static readonly custoMovimento = 70;
+    static readonly custoCarregamento = 30;
+    static readonly custoDisparo = 30;
+    static readonly custoReparo = 50;
+    static readonly vidaRecuperada = 50;
+    static readonly pesoPrecisao = 1.2;
+    static readonly penalidadePrecisaoMovimento = 50;
+    static readonly bonusEvasaoAlvo = 30;
 
-export function calcularChanceAcerto(chanceBase: number, atacanteEmMovimento: boolean, alvoEmMovimento: boolean): number {
-    const pesoPrecisao = REGRAS_COMBATE.pesoPrecisao;
-    const precisaoAjustada = chanceBase * pesoPrecisao;
-    const penalidadeMovimento = atacanteEmMovimento ? REGRAS_COMBATE.penalidadePrecisaoMovimento : 0;
-    const evasaoAlvo = alvoEmMovimento ? REGRAS_COMBATE.bonusEvasaoAlvo : 0;
-    return Math.max(0, Math.min(100, precisaoAjustada - penalidadeMovimento - evasaoAlvo));
+    public static calcularChanceAcerto(chanceBase: number, atacanteEmMovimento: boolean, alvoEmMovimento: boolean): number {
+        const pesoPrecisao = RegrasCombate.pesoPrecisao;
+        const precisaoAjustada = chanceBase * pesoPrecisao;
+        const penalidadeMovimento = atacanteEmMovimento ? RegrasCombate.penalidadePrecisaoMovimento : 0;
+        const evasaoAlvo = alvoEmMovimento ? RegrasCombate.bonusEvasaoAlvo : 0;
+        return Math.max(0, Math.min(100, precisaoAjustada - penalidadeMovimento - evasaoAlvo));
+    }
+}
+
+export interface ResultadoDisparo {
+    atacante: string;
+    alvo: string;
+    chance: number;
+    acertou: boolean;
+    dano: number;
+    vidaRestante: number;
 }

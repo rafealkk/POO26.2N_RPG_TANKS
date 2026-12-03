@@ -5,10 +5,10 @@ export class Equipamento {
     private _tipo: string;
     private _bonus: number;
 
-    constructor(nome: string, tipo: string, bonus: number) {
-        this._nome = nome;
-        this._tipo = tipo;
-        this._bonus = bonus;
+    constructor() {
+        this._nome = "";
+        this._tipo = "";
+        this._bonus = 0;
     }
 
     public get nome(): string {

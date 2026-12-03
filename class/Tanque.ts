@@ -1,29 +1,41 @@
 import { Equipamento } from "./Equipamento.ts";
-import { REGRAS_COMBATE } from "./RegrasCombate.ts";
+import { RegrasCombate } from "./RegrasCombate.ts";
 
 export abstract class Tanque {
-    private _modelo: string;
-    protected abstract _classe: string;
-    protected abstract _vida: number;
-    protected abstract _vidaMaxima: number;
-    protected abstract _culatra: number;
-    protected abstract _equipamento: Equipamento | undefined;
-    protected abstract _municao: number;
-    protected abstract _reparo: number;
-    protected abstract _ataque: number;
-    protected abstract _chanceAcerto: number;
-    protected abstract _combustivel: number;
-    protected abstract _emMovimento: boolean;
+    protected  _modelo: string;
+    protected _equipamento: Equipamento;
+    protected  _classe: string;
+    protected  _vidaMaxima: number;
+    protected  _ataque: number;
+    protected  _chanceAcerto: number;
+    protected _vida: number;
+    protected _reparo: number;
+    protected _culatraCarregada ;
+    protected _municao ;
+    protected _combustivel ;
+    protected _emMovimento ;
 
     protected constructor(modelo: string) {
         this._modelo = modelo;
+        this._equipamento = new Equipamento();
+        this._classe = "";
+        this._vidaMaxima = 0;
+        this._ataque = 0;
+        this._chanceAcerto = 0;
+        this._vida = 0;
+        this._reparo = 0;
+        this._culatraCarregada = false;
+        this._municao = RegrasCombate.municaoInicial;
+        this._combustivel = RegrasCombate.combustivelPorTurno;
+        this._emMovimento = false;
     }
 
     public get modelo(): string { return this._modelo; }
     public get classe(): string { return this._classe; }
     public get vida(): number { return this._vida; }
     public get vidaMaxima(): number { return this._vidaMaxima; }
-    public get culatra(): number { return this._culatra; }
+    public get culatra(): number { return this.culatraCarregada ? 1 : 0; }
+    public get culatraCarregada(): boolean { return this._culatraCarregada; }
     public get equipamento(): Equipamento | undefined { return this._equipamento; }
     public get municao(): number { return this._municao; }
     public get reparo(): number { return this._reparo; }
@@ -39,32 +51,45 @@ export abstract class Tanque {
     }
 
     public iniciarTurno(): void {
-        this._combustivel = 100;
+        this._combustivel = RegrasCombate.combustivelPorTurno;
         this._emMovimento = false;
     }
 
+    public podeExecutar(acao: string): boolean {
+        if (!this.estaVivo()) return false;
+
+        switch (acao) {
+            case "movimentar":
+                return !this._emMovimento && this._combustivel >= RegrasCombate.custoMovimento;
+            case "carregar":
+                return !this._culatraCarregada && this._municao > 0
+                    && this._combustivel >= RegrasCombate.custoCarregamento;
+            case "reparar":
+                return this._reparo > 0 && this._vida < this._vidaMaxima && this._combustivel >= RegrasCombate.custoReparo;
+            case "atacar":
+                return this._culatraCarregada && this._combustivel >= RegrasCombate.custoDisparo;
+            default:
+                return false;
+        }
+    }
+
     public movimentar(): void {
-        if (!this.estaVivo()) throw new Error("Tanque destruído não pode se movimentar.");
-        if (this._emMovimento) throw new Error("O tanque já se movimentou neste turno.");
-        this.consumirCombustivel(REGRAS_COMBATE.custoMovimento);
+        if (!this.podeExecutar("movimentar")) throw new Error("Não é possível movimentar agora.");
+        this.consumirCombustivel(RegrasCombate.custoMovimento);
         this._emMovimento = true;
     }
 
     public carregarMunicao(): void {
-        if (!this.estaVivo()) throw new Error("Tanque destruído não pode carregar.");
-        if (this._culatra !== 0) throw new Error("Canhão já está carregado!");
-        if (this._municao <= 0) throw new Error("Sem munição de reserva!");
-        this.consumirCombustivel(REGRAS_COMBATE.custoCarregamento);
-        this._culatra = 1;
+        if (!this.podeExecutar("carregar")) throw new Error("Não é possível carregar agora.");
+        this.consumirCombustivel(RegrasCombate.custoCarregamento);
+        this._culatraCarregada = true;
         this._municao--;
     }
 
     public repararTanque(): number {
-        if (!this.estaVivo()) throw new Error("Tanque destruído não pode ser reparado durante a batalha.");
-        if (this._reparo <= 0) throw new Error("Não restam kits de reparo!");
-        if (this._vida >= this._vidaMaxima) throw new Error("O tanque já está com a vida máxima!");
-        this.consumirCombustivel(REGRAS_COMBATE.custoReparo);
-        const recuperado = Math.min(50, this._vidaMaxima - this._vida);
+        if (!this.podeExecutar("reparar")) throw new Error("Não é possível reparar agora.");
+        this.consumirCombustivel(RegrasCombate.custoReparo);
+        const recuperado = Math.min(RegrasCombate.vidaRecuperada, this._vidaMaxima - this._vida);
         this._vida += recuperado;
         this._reparo--;
         return recuperado;
@@ -72,12 +97,12 @@ export abstract class Tanque {
 
     // Consome um disparo e retorna o dano potencial, sem decidir se acertou.
     public atacar(): number {
-        if (!this.estaVivo()) throw new Error("Tanque destruído não pode atacar.");
-        if (this._culatra !== 1) throw new Error("Sem munição na culatra!");
-        this.consumirCombustivel(REGRAS_COMBATE.custoDisparo);
-        this._culatra = 0;
+        if (!this.podeExecutar("atacar")) throw new Error("Não é possível atacar agora.");
+        this.consumirCombustivel(RegrasCombate.custoDisparo);
+        this._culatraCarregada = false;
         const variacao = 0.8 + Math.random() * 0.4;
-        return Math.max(1, Math.round((this._ataque + (this._equipamento?.bonus ?? 0)) * variacao));
+        const bonus = this._equipamento?.bonus ?? 0;
+        return Math.max(1, Math.round((this._ataque + bonus) * variacao));
     }
 
     public receberDano(dano: number): void {

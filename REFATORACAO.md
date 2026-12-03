@@ -1,11 +1,12 @@
 # Refatoração Clean Code — RPG de Tanques
 
-- `RegrasCombate.ts`: custos e regras numéricas centralizados.
-- `ExibidorBatalha.ts`: apresentação do status no terminal.
-- `EstrategiaInimigo.ts`: decisões do adversário isoladas.
-- `Batalha.ts`: coordena o jogo, delegando exibição e decisões.
-- `Tanque.ts`: estado da culatra é booleano internamente; getter numérico preservado por compatibilidade.
-- `GeradorFalas.ts`: interface `ContextoReparo` padronizada; modelo padrão configurado como `gemini-2.5-flash`.
+- `RegrasCombate.ts` concentra custos, valores iniciais compartilhados e cálculo da chance de acerto. O menu e a orientação do capitão usam os mesmos parâmetros.
+- `ExibidorBatalha.ts` formata o status, o resultado dos disparos e as falas.
+- `EstrategiaInimigo.ts` decide as ações do adversário e consulta o tanque para verificar se uma ação está disponível.
+- `Batalha.ts` coordena o combate e produz um resultado estruturado para cada disparo.
+- `Tanque.ts` inicializa o estado comum e concentra as validações de ações. A culatra é booleana internamente e o getter numérico segue disponível por compatibilidade.
+- `GeradorFalas.ts` usa a interface `ContextoReparo` e o modelo padrão `gemini-3.5-flash-lite`.
+- `Main.ts` organiza a abertura, a seleção e o laço da partida em funções. O status aparece no início da batalha e pode ser consultado pela opção 3.
 
 ## Executar
 

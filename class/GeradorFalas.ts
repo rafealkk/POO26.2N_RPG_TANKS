@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { RegrasCombate } from "./RegrasCombate.ts";
 
 export interface ContextoDisparo {
     turno: number;
@@ -17,7 +18,7 @@ export interface ContextoCarregamento {
     municaoRestante: number;
 }
 
-export interface contextoReparo {
+export interface ContextoReparo {
     turno: number;
     lado: "JOGADOR" | "INIMIGO";
     tanque: string;
@@ -92,7 +93,7 @@ export class GeradorFalas {
             "Você é o artilheiro do tanque atacante em um jogo de RPG. " +
             "Reaja ao resultado informado: erro, acerto ou destruição do alvo. " +
             "Não invente acontecimentos, números ou destruição se a vida restante for maior que zero. " +
-            "Não invente nomes de armas nem nada do tipo." +
+            "Não invente nomes de armas nem nada do tipo. " +
             "Você não recarrega o tanque, só atira, então não fale recarregando, você pode sugerir para recarregar, mas recarregar em sí não.");
     }
 
@@ -104,7 +105,7 @@ export class GeradorFalas {
             "Não invente disparos, acertos, danos ou ações do inimigo. ");
     }
 
-    public async gerarFalaMecanico(contexto: contextoReparo): Promise<string> {
+    public async gerarFalaMecanico(contexto: ContextoReparo): Promise<string> {
         return this.gerar(contexto, "Tanque reparado! Vida restaurada.",
             "Você é o reparador do tanque informado em um jogo de RPG. " +
             "O tanque foi reparado com sucesso. Avise que a vida foi restaurada. " +
@@ -133,16 +134,19 @@ export class GeradorFalas {
         return this.gerar(contexto, alternativa,
             "Você é o capitão do tanque informado em um RPG. Dê uma ordem ou sugestão tática breve à sua equipe. " +
             "Use o estado atual e sugira somente ações de acoesDisponiveis. Nunca diga que a ordem já foi executada. " +
-            "Carregar custa 30 de combustível e uma munição; atacar custa 30 e exige culatra carregada; " +
-            "reparar custa 50 e um reparo, recuperando até 50 de vida; movimentar custa 70, reduz nossa precisão em 20 pontos " +
-            "e a precisão dos ataques contra nós em 30 pontos. Combustível volta a 100 no próximo turno. " +
+            `Carregar custa ${RegrasCombate.custoCarregamento} de combustível e uma munição; ` +
+            `atacar custa ${RegrasCombate.custoDisparo} e exige culatra carregada; ` +
+            `reparar custa ${RegrasCombate.custoReparo} e um kit, recuperando até ${RegrasCombate.vidaRecuperada} de vida; ` +
+            `movimentar custa ${RegrasCombate.custoMovimento}, aplica uma penalidade de ${RegrasCombate.penalidadePrecisaoMovimento} pontos ao nosso disparo ` +
+            `e reduz em ${RegrasCombate.bonusEvasaoAlvo} pontos a chance de ataques nos acertarem. ` +
+            `Combustível volta a ${RegrasCombate.combustivelPorTurno} no próximo turno. ` +
             "Não proponha uma sequência cujo custo exceda o combustível. " +
             "Não invente terreno, armas, reforços, ações extras ou garantia de acerto. " +
             "Seja direto e varie a fala conforme a situação. ");
     }
 
     private async gerar(
-        contexto: ContextoDisparo | ContextoCarregamento | contextoReparo | ContextoMovimento | ContextoCapitao,
+        contexto: ContextoDisparo | ContextoCarregamento | ContextoReparo | ContextoMovimento | ContextoCapitao,
         alternativa: string,
         instrucao: string,
     ): Promise<string> {
@@ -157,7 +161,7 @@ export class GeradorFalas {
                 model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
                 contents: JSON.stringify(contexto),
                 config: {
-                    systemInstruction: instrucao +
+                    systemInstruction: instrucao.trimEnd() + " " +
                         "Gere apenas uma fala curta em português brasileiro, com no máximo 120 caracteres. " +
                         "Não inclua rótulos, explicações ou quebras de linha.",
                     maxOutputTokens: 1024,
